@@ -1,0 +1,609 @@
+# UC-8 — Manage Contract Lifecycles
+## Sequence Diagrams for All User Stories + Complete Activity Diagram
+
+**Source:** `UC8_Final_Use_Case_User_Stories_Mapping.docx`  
+**Use Case:** UC-8 — Manage Contract Lifecycles / Manage Commercial Contract Lifecycle and Notifications  
+**Notation:** Mermaid (`sequenceDiagram` and `flowchart`).
+
+> **Source-fidelity note:** These diagrams follow the Flow Steps, original User Story statements, Acceptance Criteria, Exception Conditions, Preconditions, Postconditions, and Partial / Not Explicitly Covered notes in the supplied UC-8 mapping document. Participant names such as `ContractManagementUI`, `ContractService`, and `NotificationEngine` are illustrative diagram labels, not asserted implementation classes. Where the mapping marks coverage as partial or not explicit, that limitation is retained.
+
+---
+
+# 1. UC-8 Source Structure
+
+## 1.1 User Stories
+
+| User Story | Original title | Narrative coverage |
+|---|---|---|
+| **US 8.1** | Record and Track Contract Lifecycle | Flow Steps 1–7 and 14; Exceptions 4a, 4b, 4c, 5a and 12a |
+| **US 8.2** | Receive Milestone and Review Reminders | Flow Steps 8–13; Exceptions 6a, 7a, 9a and 12a |
+| **US 8.3** | Receive Renewal and Expiration Warnings | Flow Steps 8–14; Exceptions 6a, 7a, 9a and 12a |
+
+## 1.2 Main Flow Coverage
+
+| Flow Step | UC-8 activity |
+|---|---|
+| **1** | Authorized user creates a commercial contract record or opens an existing one. |
+| **2** | User enters contract details, owner, legal counsel, stakeholders and applicable lifecycle dates. |
+| **3** | User updates lifecycle phase and records negotiation, activation, milestone, review and renewal changes. |
+| **4** | System validates permissions, required fields, dates and recipients. |
+| **5** | System saves contract record and current lifecycle phase. |
+| **6** | Signing is blocked until UC-13 executive approval is completed. |
+| **7** | System records Authorized Signatory, signature date and approval trail. |
+| **8** | Applicable milestone/review or renewal/expiration dates are associated with relevant recipients. |
+| **9** | Notification engine monitors saved dates against configured lead times. |
+| **10** | System generates an alert/warning identifying the contract and upcoming event and relevant date. |
+| **11** | Alerts/warnings are dispatched to relevant legal counsel and stakeholders. |
+| **12** | Notification details, intended recipients, schedule/dispatch time and delivery/dispatch outcome are recorded. |
+| **13** | Authorized users review relevant lifecycle information, upcoming obligations and notification history. |
+| **14** | Relevant changes to dates, phase, owner or recipients are saved and future notifications recalculated. |
+
+---
+
+# 2. Sequence Diagram — User Story 8.1
+## Record and Track Contract Lifecycle
+
+**Traceability:** UC-8 Triggering Event; Flow Steps 1–7 and 14; Exception Conditions 4a, 4b, 4c, 5a and 12a.  
+**Acceptance Criteria:** US 8.1 — AC 1–9.
+
+### 2.1 Mermaid Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    actor User as Contract Owner
+    actor Counsel as Legal Counsel
+    actor Approver as Authorized Executive Approver
+    participant UI as Contract Management Interface
+    participant Permission as Permission Check
+    participant Contract as Contract Record
+    participant Matrix as Approval Authority Matrix
+    participant Approval as UC-13 Executive Approval Workflow
+    participant Notification as Notification Engine
+    participant Log as Notification History
+
+    User->>UI: 1. Create new contract or open existing contract
+
+    UI->>Permission: Check user permissions
+
+    alt User is not authorized
+        Permission-->>UI: Access denied
+        UI-->>User: 4c. Display access-denied message
+    else User is authorized
+        Permission-->>UI: Permission granted
+
+        UI->>Matrix: 1.1 Determine designated Authorized Executive Approver using contract value
+        Matrix-->>UI: Return designated Authorized Executive Approver
+
+        User->>UI: 2. Enter contract details, owner, legal counsel, stakeholders and applicable lifecycle dates
+
+        User->>UI: 3. Update lifecycle phase and record relevant changes
+
+        UI->>Permission: 4. Validate permissions for requested action
+        UI->>Contract: 4. Validate required fields, dates and recipients
+
+        alt Required contract data is missing
+            Contract-->>UI: 4a. Identify missing required fields or dates
+            UI-->>User: Explain what must be completed
+        else Required data is present
+            Contract->>Contract: Check date formats and logical consistency
+
+            alt Dates are invalid or inconsistent
+                Contract-->>UI: 4b. Identify malformed or inconsistent dates
+                UI-->>User: Explain the date issue and request correction
+            else Contract data is valid
+                Contract->>Contract: 5. Save contract record and current lifecycle phase
+                Contract-->>UI: Contract record saved
+
+                opt Contract is moving to Signing
+                    UI->>Approval: 6. Request executive approval under UC-13
+                    Approval->>Matrix: Check financial approval thresholds
+                    Matrix-->>Approval: Return applicable approval authority
+                    Approval->>Approver: Route contract for executive approval
+                    Approver-->>Approval: Return approval decision
+                    Approval-->>UI: Return approval status
+
+                    alt Approval is pending or rejected
+                        UI->>Contract: Keep current lifecycle phase
+                        Contract->>Notification: 5a. Notify Contract Owner and Legal Counsel
+                        Notification->>User: Send approval status notification
+                        Notification->>Counsel: Send approval status notification
+                        UI-->>User: Block transition to Signing
+                    else Executive approval is completed
+                        UI->>Contract: Allow transition to Signing
+                        Contract->>Matrix: Verify Authorized Signatory named in Approval Authority Matrix
+                        Matrix-->>Contract: Return Authorized Signatory
+                        Contract->>Contract: 7. Record Authorized Signatory, signature date and approval trail
+                        Contract-->>UI: Signatory and approval details recorded
+                    end
+                end
+
+                opt Relevant contract information changes
+                    User->>UI: 14. Change relevant date, lifecycle phase, owner or recipient
+                    UI->>Contract: Save updated contract information
+                    Contract->>Contract: Update lifecycle data
+                    Contract->>Notification: Recalculate future notifications using updated contract data
+                    Notification->>Log: Prevent superseded notifications from being treated as current
+                    Notification-->>Contract: Return updated notification schedule
+                    Contract-->>UI: Updated contract and schedule saved
+                end
+
+                UI-->>User: Display current lifecycle phase and saved contract information
+            end
+        end
+    end
+```
+
+### 2.2 Acceptance Criteria Mapping
+
+| Message / action | Related Acceptance Criteria |
+|---|---|
+| Create/update commercial contract record | US 8.1 — AC 1 |
+| Track drafting, negotiation, formal activation, milestone, mandatory review, renewal-window and final expiration phases/dates, as applicable | US 8.1 — AC 2 |
+| Store current lifecycle phase and make it available to authorized users | US 8.1 — AC 3 |
+| Validate required fields and date formats | US 8.1 — AC 4 |
+| Flag logically inconsistent dates, including expiration earlier than activation | US 8.1 — AC 5 |
+| Deny create/update actions to users without required permissions | US 8.1 — AC 6 |
+| Recalculate future notifications when relevant dates, phase, owner or recipients change | US 8.1 — AC 7 |
+| Block Signing until executive approval under UC-13 is obtained | US 8.1 — AC 8 |
+| Route contract to designated Authorized Executive Approver based on Approval Authority Matrix and contract value | US 8.1 — AC 9 |
+
+### 2.3 Partial Coverage Note
+
+Flow Step 7 states that the system records the Authorized Signatory, signature date and approval trail. The mapping document notes that US 8.1 AC 3 only partially covers this detail: AC 3 explicitly refers to storing the current lifecycle phase, but does not explicitly name the Authorized Signatory, signature date or approval trail. The diagram retains Flow Step 7 without claiming that AC 3 fully specifies it.
+
+---
+
+# 3. Sequence Diagram — User Story 8.2
+## Receive Milestone and Review Reminders
+
+**Traceability:** UC-8 Flow Steps 8–13; Exception Conditions 6a, 7a, 9a and 12a.  
+**Acceptance Criteria:** US 8.2 — AC 1–7.
+
+### 3.1 Mermaid Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Recipient as Legal Counsel / Contract Owner / Relevant Stakeholder
+    participant UI as Contract Management Interface
+    participant Contract as Contract Record
+    participant Engine as Notification Engine
+    participant Recipients as Assigned Legal Counsel and Stakeholders
+    participant Notification as Notification
+    participant Log as Notification Record
+    actor AuthorizedUser as Authorized User
+
+    Contract->>Engine: 8. Associate milestone deadlines and mandatory review dates with relevant recipients
+    Engine->>Engine: 9. Monitor recorded milestone and review dates against configured lead times
+
+    alt No milestone/review reminder is due yet
+        Engine->>Engine: Continue monitoring recorded dates
+    else A milestone deadline or mandatory review date is approaching
+        Engine->>Notification: 10. Generate warning/reminder
+        Notification->>Notification: Identify contract and upcoming milestone/review date
+        Engine->>Recipients: 11. Direct notification to assigned legal counsel and stakeholders
+
+        alt Recipient is missing (Exception 6a)
+            Engine->>Log: Record missing-recipient issue
+            Log-->>AuthorizedUser: Surface issue to authorized user
+        else Relevant recipients are available
+            Notification->>Recipients: Dispatch milestone/review alert or reminder
+            alt Dispatch fails (Exception 9a)
+                Notification->>Log: Record dispatch failure/outcome
+                Log-->>AuthorizedUser: Surface dispatch issue to authorized user
+            else Dispatch succeeds
+                Notification->>Log: 12. Record notification details, intended recipients, schedule/dispatch time and outcome
+                Log-->>Engine: Notification outcome recorded
+                Notification-->>Recipient: Deliver alert/reminder
+            end
+        end
+
+        opt Configured repeat reminder is due
+            Engine->>Engine: Apply configured repeat-reminder rules
+            Engine->>Engine: Avoid unintended duplicate notifications (Exception 7a)
+        end
+    end
+
+    opt Authorized user reviews lifecycle and notification information (Flow Step 13)
+        AuthorizedUser->>UI: 13. Request current phase, key dates, upcoming obligations and notification history
+        UI->>Contract: Retrieve current lifecycle phase and key dates
+        Contract-->>UI: Return lifecycle information
+        UI->>Log: Retrieve notification history
+        Log-->>UI: Return notification history
+        UI-->>AuthorizedUser: Display lifecycle information and notification history
+    end
+
+    opt Relevant date or recipient changes after scheduling (Exception 12a)
+        UI->>Contract: Save relevant contract change
+        Contract->>Engine: Recalculate future notifications
+        Engine-->>Contract: Updated future notification schedule
+    end
+```
+
+### 3.2 Acceptance Criteria Mapping
+
+| Message / action | Related Acceptance Criteria |
+|---|---|
+| Monitor recorded milestone deadlines and mandatory review dates | US 8.2 — AC 1 |
+| Generate warnings/reminders according to configured lead times | US 8.2 — AC 2 |
+| Direct each notification to relevant legal counsel and stakeholders assigned to contract/obligation | US 8.2 — AC 3 |
+| Identify the contract and upcoming milestone or review date in each notification | US 8.2 — AC 4 |
+| Record notification details and dispatch outcome where available | US 8.2 — AC 5 |
+| Record and surface missing-recipient or dispatch-failure issues to an authorized user | US 8.2 — AC 6 |
+| Apply configured repeat-reminder rules and avoid unintended duplicate notifications | US 8.2 — AC 7 |
+
+### 3.3 Partial Coverage Note
+
+Flow Step 13 includes authorized-user review of current phase, key dates, upcoming obligations and notification history. The mapping marks this as partial for US 8.2: AC 5 explicitly requires notification details and dispatch outcome to be recorded, but does not fully state the user-facing review of upcoming obligations/history. The diagram includes the narrative behavior and retains this limitation.
+
+---
+
+# 4. Sequence Diagram — User Story 8.3
+## Receive Renewal and Expiration Warnings
+
+**Traceability:** UC-8 Flow Steps 8–14; Exception Conditions 6a, 7a, 9a and 12a.  
+**Acceptance Criteria:** US 8.3 — AC 1–7.
+
+### 4.1 Mermaid Sequence Diagram
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Recipient as Legal Counsel / Contract Owner / Relevant Stakeholder
+    participant UI as Contract Management Interface
+    participant Contract as Contract Record
+    participant Engine as Notification Engine
+    participant Recipients as Assigned Legal Counsel and Stakeholders
+    participant Notification as Notification
+    participant Log as Notification Record
+    actor AuthorizedUser as Authorized User
+
+    Contract->>Engine: 8. Associate renewal-window and final expiration dates with relevant recipients
+    Engine->>Engine: 9. Monitor renewal-window and expiration dates against configured lead times
+
+    alt No renewal/expiration warning is due yet
+        Engine->>Engine: Continue monitoring recorded dates
+    else Renewal window or expiration date is approaching
+        Engine->>Notification: 10. Generate renewal/expiration warning
+        Notification->>Notification: Identify contract, upcoming renewal/expiration event and relevant date
+        Engine->>Recipients: 11. Direct warning to relevant assigned legal counsel and stakeholders
+        Notification->>Recipients: Dispatch warning/reminder before the relevant date
+        Notification->>Log: 12. Record notification details and dispatch outcome
+        Log-->>Engine: Notification record/outcome available
+        Notification-->>Recipient: Deliver renewal/expiration warning
+    end
+
+    opt Renewal-window or expiration date changes (Flow Step 14 / Exception 12a)
+        UI->>Contract: Save updated renewal-window or expiration date
+        Contract->>Engine: 14. Recalculate future notifications using updated date
+        Engine-->>Contract: Updated future notification schedule
+        Contract-->>UI: Updated date and future schedule saved
+    end
+
+    opt Authorized user reviews contract lifecycle information
+        AuthorizedUser->>UI: 13. Request current phase, renewal window, expiration date and notification history
+        UI->>Contract: Retrieve current lifecycle phase, renewal window and expiration date
+        Contract-->>UI: Return lifecycle information
+        UI->>Log: Retrieve notification history
+        Log-->>UI: Return notification history
+        UI-->>AuthorizedUser: Make lifecycle phase, renewal window, expiration date and notification history available
+    end
+```
+
+### 4.2 Acceptance Criteria Mapping
+
+| Message / action | Related Acceptance Criteria |
+|---|---|
+| Monitor each recorded renewal window and final expiration date | US 8.3 — AC 1 |
+| Generate and dispatch warnings/reminders before those dates according to configured lead times | US 8.3 — AC 2 |
+| Notify relevant legal counsel and stakeholders assigned to the contract | US 8.3 — AC 3 |
+| Identify contract, upcoming renewal/expiration event and relevant date | US 8.3 — AC 4 |
+| Record notification details and dispatch outcome where available | US 8.3 — AC 5 |
+| Recalculate future notifications when renewal-window or expiration date changes | US 8.3 — AC 6 |
+| Make current lifecycle phase, renewal window, expiration date and notification history available to authorized users | US 8.3 — AC 7 |
+
+### 4.3 Partial / Not Explicitly Covered Notes
+
+The mapping document explicitly notes that some exception handling is not stated as fully in US 8.3 as it is in US 8.2:
+
+- **Exception 6a:** US 8.3 AC 3 identifies intended recipients, but does not explicitly require flagging missing recipient/contact details.
+- **Exception 9a:** US 8.3 AC 5 requires recording dispatch outcome, but does not explicitly require surfacing the failure or retrying.
+- **Exception 7a:** US 8.3 does not contain an explicit Acceptance Criterion equivalent for configured repeat-reminder rules or duplicate prevention.
+
+The sequence diagram therefore shows the US 8.3 Acceptance Criteria directly and does not silently add the missing US 8.2 exception-handling requirements to US 8.3.
+
+---
+
+# 5. Complete Activity Diagram — UC-8
+## Manage Contract Lifecycles
+
+**Coverage:** Complete UC-8 flow, including contract creation/maintenance, validation, approval gate, milestone/review reminders, renewal/expiration warnings, notification recording, authorized-user review, and recalculation after relevant changes.
+
+### 5.1 Mermaid Activity Diagram
+
+```mermaid
+flowchart TD
+    Start([Start UC-8])
+    A["Preconditions:<br/>User authenticated and has required permission<br/>System available<br/>Contract owner and relevant recipients exist or can be assigned<br/>Required dates known or can be entered<br/>Notification channels and contact details configured"]
+
+    B["1. Authorized user creates a commercial contract record<br/>or opens an existing contract"]
+    C["2. User enters contract details, owner, legal counsel,<br/>stakeholders and applicable lifecycle dates"]
+    D["3. User updates lifecycle phase and records applicable<br/>negotiation, activation, milestone, review and renewal data"]
+    E["4. System validates permissions, required fields,<br/>date formats, dates and recipients"]
+
+    P{"User has required permission?"}
+    E4c["Exception 4c:<br/>Deny create/update action"]
+    V{"Required fields and date formats valid?"}
+    E4a["Exception 4a:<br/>Missing required contract data;<br/>return validation issue for correction"]
+    DATES{"Dates logically consistent?"}
+    E4b["Exception 4b:<br/>Flag invalid/inconsistent dates,<br/>including expiration earlier than activation"]
+    F["5. Save contract record and current lifecycle phase"]
+
+    SIGN{"Is contract moving to Signing?"}
+    G["6. Route contract for executive approval under UC-13"]
+    H["Determine designated Authorized Executive Approver<br/>using Approval Authority Matrix and contract value"]
+    I["Send contract to designated Authorized Executive Approver"]
+    J{"Executive approval obtained?"}
+    E5a["Exception 5a:<br/>Block move to Signing while approval<br/>is pending or rejected"]
+    K["Allow Signing phase after approval"]
+    L["7. Record Authorized Signatory,<br/>signature date and approval trail"]
+
+    M["8. Associate milestone deadlines and mandatory review dates<br/>with relevant recipients"]
+    N["8. Associate renewal-window and final expiration dates<br/>with relevant recipients"]
+    O["9. Notification engine monitors saved dates<br/>against configured lead times"]
+
+    Q{"Is any monitored date due<br/>within its configured lead time?"}
+    R{"Which type of event is due?"}
+    WAIT["No reminder/warning due yet:<br/>continue monitoring recorded dates"]
+    S["10. Generate milestone/review alert or reminder;<br/>identify contract and upcoming milestone/review date"]
+    T["10. Generate renewal/expiration warning;<br/>identify contract, upcoming event and relevant date"]
+
+    U{"Relevant notification recipient available?"}
+    E6a["Exception 6a:<br/>Record missing-recipient/contact issue;<br/>surface issue to authorized user<br/>(explicit in US 8.2; partial in US 8.3)"]
+    V2["11. Dispatch the corresponding alert/warning<br/>to assigned legal counsel and stakeholders"]
+    X{"Was dispatch successful?"}
+    E9a["Exception 9a:<br/>Record dispatch outcome/failure;<br/>surface issue to authorized user<br/>(explicit in US 8.2; partial in US 8.3)"]
+    Y["12. Record notification details, intended recipients,<br/>schedule/dispatch time and dispatch outcome"]
+    Z["For milestone/review reminders:<br/>apply configured repeat-reminder rules<br/>and avoid unintended duplicate notifications (US 8.2 AC 7)"]
+
+    AA["13. Authorized users review relevant lifecycle information:<br/>current phase, key dates, upcoming obligations<br/>and notification history"]
+    AB["13. Authorized users can review:<br/>current lifecycle phase, renewal window,<br/>expiration date and notification history"]
+    AC{"Relevant contract date, phase,<br/>owner or recipient changed?"}
+    AD["14. Save relevant contract changes"]
+    AE["14. Recalculate future notifications<br/>using updated relevant contract data"]
+    AF["Postconditions:<br/>Contract stored with current phase and applicable dates<br/>Relevant lifecycle/ownership/recipient changes recorded<br/>Applicable dates monitored and reminders scheduled<br/>Due notifications dispatched and outcomes recorded<br/>Lifecycle status and upcoming obligations available"]
+    Finish([UC-8 monitoring continues / use-case flow complete])
+
+    Start --> A --> B --> C --> D --> E --> P
+    P -- "No" --> E4c --> Finish
+    P -- "Yes" --> V
+    V -- "No" --> E4a --> C
+    V -- "Yes" --> DATES
+    DATES -- "No" --> E4b --> C
+    DATES -- "Yes" --> F --> SIGN
+
+    SIGN -- "Yes" --> G --> H --> I --> J
+    J -- "No: pending/rejected" --> E5a --> Finish
+    J -- "Yes" --> K --> L --> M
+    SIGN -- "No" --> M
+
+    M --> N --> O --> Q
+    Q -- "No" --> WAIT --> AC
+    Q -- "Yes" --> R
+    R -- "Milestone / mandatory review" --> S --> U
+    R -- "Renewal window / expiration" --> T --> U
+
+    U -- "No" --> E6a --> Y
+    U -- "Yes" --> V2 --> X
+    X -- "No" --> E9a --> Y
+    X -- "Yes" --> Y
+    Y --> Z --> AA --> AB --> AC
+
+    AC -- "Yes" --> AD --> AE --> O
+    AC -- "No" --> AF --> Finish
+```
+
+### 5.2 Activity Diagram Reading Guide
+
+| Stage | Activity | Related UC-8 steps / conditions |
+|---|---|---|
+| Start / Preconditions | Confirm the use case preconditions are satisfied | Preconditions 1–5 |
+| Contract record | Create/open contract, enter contract data and update lifecycle information | Steps 1–3 |
+| Validation | Check permissions, required fields, date formats and logical consistency | Step 4; Exceptions 4a, 4b, 4c |
+| Save | Store contract record and current lifecycle phase | Step 5 |
+| Approval gate | Route to designated Authorized Executive Approver and prevent Signing before UC-13 approval | Step 6; Exception 5a |
+| Signatory details | Record Authorized Signatory, signature date and approval trail | Step 7 |
+| Notification setup | Associate milestone/review and renewal/expiration dates with relevant recipients | Step 8 |
+| Monitoring | Monitor saved dates against configured lead times | Step 9 |
+| Alert/warning generation | Generate the appropriate milestone/review reminder or renewal/expiration warning | Step 10 |
+| Dispatch | Send notifications to assigned legal counsel and stakeholders | Step 11 |
+| Notification record | Record notification details and dispatch outcome | Step 12; Exceptions 6a and 9a |
+| Repeat reminders | Apply configured repeat-reminder rules and avoid unintended duplicates | Exception 7a / US 8.2 AC 7 |
+| Review | Make lifecycle details and notification history available to authorized users | Step 13 |
+| Recalculation | Save relevant changes and recalculate future notifications | Step 14; Exception 12a |
+| End / Postconditions | Contract and lifecycle information stored; monitoring and notification outcomes maintained | Postconditions 1–5 |
+
+> **Activity-diagram interpretation:** The milestone/review and renewal/expiration paths are separate because they belong to different User Stories and have different Acceptance Criteria. The diagram shows their shared notification lifecycle without treating their exception coverage as identical.
+
+---
+
+# 6. Exception Conditions — UC-8
+
+| Exception | Condition | UC-8 behavior / diagram representation | Traceability |
+|---|---|---|---|
+| **4a** | Missing required contract data | Required-field validation identifies missing data; record/update is not accepted until corrected. | US 8.1 — AC 4 |
+| **4b** | Invalid or inconsistent dates | System flags invalid/inconsistent dates, including expiration earlier than activation. | US 8.1 — AC 5 |
+| **4c** | Unauthorized user | System denies create/update action when required permissions are absent. | US 8.1 — AC 6 |
+| **5a** | Executive approval not completed or rejected | Contract cannot move to Signing until approval under UC-13 is obtained; route to designated Authorized Executive Approver. | US 8.1 — AC 8, 9 |
+| **6a** | No relevant recipient/contact details available | Missing-recipient issue is recorded and surfaced to an authorized user in US 8.2; US 8.3 recipient-error handling is not as explicit. | US 8.2 — AC 3, 6; US 8.3 — AC 3 (partial) |
+| **9a** | Notification dispatch failure | Dispatch outcome/failure is recorded and surfaced to an authorized user in US 8.2; US 8.3 explicitly requires outcome recording but not the same surfacing/retry behavior. | US 8.2 — AC 5, 6; US 8.3 — AC 5 (partial) |
+| **12a** | Relevant date or recipient changes after notifications were scheduled | Save relevant date/phase/owner/recipient changes and recalculate future notifications. US 8.3 specifically names renewal-window/expiration date changes. | US 8.1 — AC 7; US 8.3 — AC 6 |
+| **7a** | Duplicate alert condition | Apply configured repeat-reminder rules and avoid unintended duplicate notifications for the milestone/review reminder story. | US 8.2 — AC 7; no explicit equivalent in US 8.3 |
+
+---
+
+# 7. Preconditions
+
+1. User is authenticated and has permission to create, update or view the relevant contract.
+2. System is available to record and monitor contract data.
+3. Contract has/will have an owner and relevant legal counsel or stakeholder recipients.
+4. Required dates are known or can be entered by an authorized user.
+5. Notification channels and recipient contact details are configured.
+
+# 8. Postconditions
+
+1. Contract record is stored with its current lifecycle phase and applicable dates.
+2. Changes to lifecycle phase, milestones, review dates, renewal window, expiration date, ownership or recipients are recorded.
+3. System monitors applicable dates and schedules warnings/reminders for configured lead times.
+4. Due notifications are dispatched and dispatch outcomes are recorded.
+5. Lifecycle status and upcoming obligations are available to authorized users.
+
+---
+
+# 9. Traceability Matrix — Diagrams to User Stories
+
+| Diagram | User Story | Flow Steps | Acceptance Criteria | Exceptions |
+|---|---|---|---|---|
+| Sequence Diagram 1 | **US 8.1 — Record and Track Contract Lifecycle** | 1–7, 14 | AC 1–9 | 4a, 4b, 4c, 5a, 12a |
+| Sequence Diagram 2 | **US 8.2 — Receive Milestone and Review Reminders** | 8–13 | AC 1–7 | 6a, 7a, 9a, 12a |
+| Sequence Diagram 3 | **US 8.3 — Receive Renewal and Expiration Warnings** | 8–14 | AC 1–7 | 6a, 7a, 9a, 12a |
+| Complete Activity Diagram | **UC-8 — Manage Contract Lifecycles** | 1–14 | US 8.1 AC 1–9; US 8.2 AC 1–7; US 8.3 AC 1–7 | 4a, 4b, 4c, 5a, 6a, 7a, 9a, 12a |
+
+---
+
+# 10. Source-Fidelity and Modeling Notes
+
+1. **No change to the original User Stories:** The three original User Story titles, statements and Acceptance Criteria are retained as the basis of the diagrams.
+2. **One Sequence Diagram per User Story:** US 8.1, US 8.2 and US 8.3 are shown separately so each diagram follows its own actor goal, flow-step mapping and Acceptance Criteria.
+3. **One Activity Diagram for the complete Use Case:** The activity diagram combines the contract lifecycle path and both notification paths because they are all part of UC-8.
+4. **Approval gate preserved:** The contract must not move to the Signing phase until executive approval is obtained under UC-13. Routing is based on the Approval Authority Matrix and contract value.
+5. **No invented approval criteria:** The diagrams do not define approval thresholds, approval duration, or additional approver roles beyond the designated Authorized Executive Approver.
+6. **No invented notification lead times:** The diagrams use the source phrase “configured lead times” and do not assign specific numbers of days.
+7. **No invented notification channels:** Notification-channel configuration remains a precondition; the diagrams do not assume email, SMS, push notification or any other specific channel.
+8. **Exception behavior remains differentiated:** Missing-recipient and dispatch-failure surfacing are explicit in US 8.2; the mapping identifies their coverage in US 8.3 as partial.
+9. **Duplicate handling remains scoped:** Configured repeat-reminder rules and avoidance of unintended duplicates are explicit in US 8.2 AC 7; no equivalent AC is stated for US 8.3.
+10. **Step 7 partial coverage retained:** Authorized Signatory, signature date and approval trail are included because they appear in the narrative mapping, while the mapping's partial-coverage note is preserved.
+11. **Step 13 partial coverage retained for US 8.2:** Authorized-user visibility of upcoming obligations/history is represented from the narrative, while the mapping's partial-coverage note is preserved.
+12. **Object/participant labels are illustrative:** Names such as `ContractManagementUI`, `Contract Record`, `Notification Engine` and `Notification Record` are used to make the diagrams readable. They do not assert a prescribed software architecture or implementation class model.
+
+---
+
+**End of UC-8 diagrams document.**
+
+
+---
+
+# 11. Communication Diagram — Complete UC-8
+## Manage Contract Lifecycles
+
+**Coverage:** UC-8 Flow Steps 1–14 and Exception Conditions 4a, 4b, 4c, 5a, 6a, 7a, 9a and 12a.  
+**Purpose:** Show the participating roles / conceptual objects and the numbered messages exchanged across the complete Use Case.
+
+> **Modeling note:** A Communication Diagram emphasizes links between participants and numbered messages. The participant labels below are conceptual roles/objects used to represent the source narrative; they are not claims about existing software classes or a required architecture. The diagram preserves the distinction between the three User Stories and their different exception / Acceptance Criteria coverage.
+
+### 11.1 Mermaid Communication Diagram
+
+```mermaid
+flowchart LR
+    User["Authorized User<br/>(Legal Counsel / Contract Owner)"]
+    UI["Contract Management Interface"]
+    Contract["Contract Record<br/>(Lifecycle Data)"]
+    Approval["UC-13 Executive Approval"]
+    Matrix["Approval Authority Matrix"]
+    Approver["Authorized Executive Approver"]
+    Engine["Notification Engine"]
+    Recipients["Relevant Legal Counsel<br/>and Stakeholders"]
+    Log["Notification Details<br/>and Dispatch Record"]
+
+    User -->|"1: Create new contract / open existing contract"| UI
+    User -->|"2: Enter contract details, owner, legal counsel,<br/>stakeholders and applicable lifecycle dates"| UI
+    User -->|"3: Update lifecycle phase and applicable<br/>negotiation, activation, milestone, review<br/>and renewal information"| UI
+
+    UI -->|"4: Submit contract information for validation<br/>(permissions, required fields, date formats,<br/>logical date consistency and recipients)"| Contract
+    Contract -->|"4a: Return missing required-field issue<br/>(Exception 4a)"| UI
+    Contract -->|"4b: Return invalid / inconsistent date issue<br/>(Exception 4b)"| UI
+    UI -->|"4c: Deny create/update action when user<br/lacks required permission (Exception 4c)"| User
+
+    Contract -->|"5: Save contract record and current<br/>lifecycle phase"| Contract
+
+    Contract -->|"6: Request / enforce executive approval<br/>before moving to Signing"| Approval
+    Approval -->|"6.1: Determine designated approver<br/>based on contract value"| Matrix
+    Matrix -->|"6.2: Return designated Authorized<br/>Executive Approver"| Approval
+    Approval -->|"6.3: Route contract for approval"| Approver
+    Approver -->|"6.4: Return approval decision"| Approval
+    Approval -->|"6.5: Return approval status"| Contract
+    Contract -->|"5a: Block Signing while approval is<br/>pending or rejected (Exception 5a)"| UI
+
+    Contract -->|"7: After approval, record Authorized<br/>Signatory, signature date and approval trail"| Contract
+
+    Contract -->|"8: Associate milestone deadlines and<br/>mandatory review dates with relevant recipients"| Engine
+    Contract -->|"8.1: Associate renewal-window and final<br/>expiration dates with relevant recipients"| Engine
+
+    Engine -->|"9: Monitor saved milestone/review,<br/>renewal and expiration dates against<br/>configured lead times"| Engine
+
+    Engine -->|"10: Generate milestone/review alerts<br/>or renewal/expiration warnings identifying<br/>the contract, event and relevant date"| Log
+    Engine -->|"11: Dispatch applicable alerts/warnings<br/>to assigned legal counsel and stakeholders"| Recipients
+
+    Engine -->|"6a: Record / surface missing recipient<br/>or contact details (Exception 6a)"| Log
+    Engine -->|"9a: Record dispatch failure / outcome<br/>and surface issue as covered by the<br/>relevant User Story (Exception 9a)"| Log
+    Engine -->|"7a: Apply configured repeat-reminder<br/>rules and avoid unintended duplicates<br/>for milestone/review reminders"| Engine
+
+    Engine -->|"12: Record notification details, intended<br/>recipients, schedule/dispatch time and<br/>dispatch outcome where available"| Log
+
+    User -->|"13: Request lifecycle information,<br/>upcoming obligations and notification history"| UI
+    UI -->|"13.1: Retrieve current phase, key dates<br/>and applicable lifecycle information"| Contract
+    UI -->|"13.2: Retrieve notification history"| Log
+    Contract -->|"13.3: Return current lifecycle information"| UI
+    Log -->|"13.4: Return recorded notification details<br/>and dispatch history"| UI
+    UI -->|"13.5: Display information available to<br/>authorized users"| User
+
+    User -->|"14: Change relevant date, phase,<br/>owner or recipient"| UI
+    UI -->|"14.1: Save relevant contract changes"| Contract
+    Contract -->|"14.2: Recalculate future notifications<br/>using updated relevant data"| Engine
+    Engine -->|"14.3: Return updated future notification<br/>schedule"| Contract
+```
+
+### 11.2 Communication Message Numbering
+
+| Message number | Communication | UC-8 reference |
+|---|---|---|
+| **1** | Create a new contract or open an existing contract | Flow Step 1 |
+| **2** | Enter contract details, owner, legal counsel, stakeholders and applicable dates | Flow Step 2 |
+| **3** | Update lifecycle phase and applicable dates | Flow Step 3 |
+| **4** | Validate permissions, required fields, date formats, date consistency and recipients | Flow Step 4; Exceptions 4a, 4b, 4c |
+| **5** | Save contract record and current lifecycle phase | Flow Step 5 |
+| **6** | Enforce UC-13 executive approval before Signing and route to designated approver | Flow Step 6; Exception 5a |
+| **7** | Record Authorized Signatory, signature date and approval trail after approval | Flow Step 7 |
+| **8** | Associate milestone/review dates and renewal/expiration dates with relevant recipients | Flow Step 8 |
+| **9** | Monitor saved dates against configured lead times | Flow Step 9 |
+| **10** | Generate alert/warning identifying contract, upcoming event and relevant date | Flow Step 10 |
+| **11** | Dispatch alerts/warnings to relevant legal counsel and stakeholders | Flow Step 11 |
+| **12** | Record notification details and dispatch outcome | Flow Step 12; Exceptions 6a and 9a |
+| **13** | Make relevant lifecycle information and notification history available to authorized users | Flow Step 13 |
+| **14** | Save relevant changes and recalculate future notifications | Flow Step 14; Exception 12a |
+
+### 11.3 Exception and Coverage Notes
+
+- **4a — Missing required contract data:** Validation returns the missing-field issue for correction.
+- **4b — Invalid or inconsistent dates:** Validation flags inconsistent dates, including expiration earlier than activation.
+- **4c — Unauthorized user:** Create/update action is denied when the user lacks the required permission.
+- **5a — Approval not completed or rejected:** Signing remains blocked until executive approval under UC-13 is obtained.
+- **6a — Missing recipient/contact details:** Missing-recipient issue is recorded and surfaced explicitly in US 8.2; US 8.3 identifies intended recipients but does not explicitly state the same error handling.
+- **7a — Duplicate alert condition:** Configured repeat-reminder rules and avoidance of unintended duplicates are explicit for US 8.2; no explicit equivalent Acceptance Criterion is stated for US 8.3.
+- **9a — Notification dispatch failure:** US 8.2 requires recording and surfacing the issue; US 8.3 requires dispatch-outcome recording but does not explicitly require surfacing or retrying.
+- **12a — Relevant data changes:** Relevant date, phase, owner or recipient changes are saved and future notifications recalculated. US 8.3 specifically states recalculation when the renewal-window or expiration date changes.
+
+### 11.4 Communication Diagram Traceability
+
+| Communication message(s) | User Story coverage |
+|---|---|
+| 1–7, 14 | **US 8.1 — Record and Track Contract Lifecycle** |
+| 8–13 | **US 8.2 — Receive Milestone and Review Reminders** |
+| 8–14 | **US 8.3 — Receive Renewal and Expiration Warnings** |
+| 1–14 and exception messages | **Complete UC-8 — Manage Contract Lifecycles** |
+
+**Partial-coverage reminder:** Flow Step 7 (signatory/signature/approval-trail details) and Flow Step 13 (milestone/review history visibility) retain the partial-coverage notes stated in the source mapping. Missing-recipient, dispatch-failure and duplicate-reminder handling also remain differentiated between US 8.2 and US 8.3.
+
+---
+
+**End of UC-8 diagrams document, including Communication Diagram.**
